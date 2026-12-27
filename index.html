@@ -1,0 +1,443 @@
+html
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Controle Financeiro</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,Arial,sans-serif;margin:0;background:#f4f6f8;color:#222}
+header{background:#2c3e50;color:#fff;padding:14px 20px}
+h1{margin:0;font-size:22px}
+nav{display:flex;flex-wrap:wrap;gap:6px;background:#34495e;padding:8px}
+nav button{background:none;border:none;color:#ccc;padding:10px 14px;cursor:pointer;border-radius:6px;font-size:15px}
+nav button.ativo{background:#fff;color:#2c3e50;font-weight:bold}
+main{padding:20px;max-width:1100px;margin:auto}
+.tab{display:none}
+.tab.ativo{display:block}
+.card{background:#fff;border-radius:10px;padding:18px;margin-bottom:18px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.kpi{text-align:center}
+.kpi span{display:block;font-size:13px;color:#666;margin-bottom:6px}
+.kpi strong{font-size:24px}
+.verde{color:#27ae60}
+.vermelho{color:#e74c3c}
+.campos{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}
+label{font-size:13px;display:flex;flex-direction:column;gap:4px;color:#555}
+input,select{padding:8px;border:1px solid #ccc;border-radius:6px;font-size:14px}
+.primario{background:#2c3e50;color:#fff;border:none;padding:10px 16px;border-radius:6px;cursor:pointer;margin-top:10px}
+.primario:hover{background:#1a252f}
+.item-row{display:grid;grid-template-columns:2fr 1fr 1fr auto;gap:6px;margin:6px 0}
+.del{background:#e74c3c;color:#fff;border:none;border-radius:6px;cursor:pointer;padding:6px 10px}
+details{margin-top:8px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px;border-bottom:1px solid #eee;text-align:left}
+th{background:#f0f3f5}
+.linha{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #eee;gap:10px}
+.linha small{color:#777}
+.chart-grid{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(320px,1fr))}
+</style>
+</head>
+<body>
+<header><h1>💰 Controle Financeiro</h1></header>
+<nav>
+  <button class="ativo" data-tab="registro">Registrar</button>
+  <button data-tab="mensal">Análise Mensal</button>
+  <button data-tab="lojas">Sites / Lojas</button>
+  <button data-tab="produtos">Produtos</button>
+</nav>
+
+<main>
+<!-- = REGISTRO = -->
+<section id="registro" class="tab ativo">
+  <div class="card">
+    <h2>Novo lançamento</h2>
+    <form id="form-transacao">
+      <div class="campos">
+        <label>Tipo
+          <select name="tipo">
+            <option value="gasto">🔴 Gasto</option>
+            <option value="ganho">🟢 Ganho</option>
+          </select>
+        </label>
+        <label>Data <input type="date" name="data" required open>
+        <summary><strong>Itens comprados / recebidos</strong></summary>
+        <div id="itens"></div>
+        <button type="button" class="primario" id="add-item">+ Adicionar item</button>
+      </details>
+
+      <button class="primario" type="submit">Salvar lançamento</button>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Saldo da conta na semana</h2>
+    <form id="form-saldo" class="campos">
+      <label>Data <input type="date" name="data" required></label>
+      <label>Saldo (R「) <input type="number" step="0.01" name="valor" required></label>
+      <div style="align-self:end"><button class="primario" type="submit">Salvar saldo</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Últimos lançamentos</h2>
+    <div id="lista-recentes"></div>
+  </div>
+</section>
+
+<!-- = MENSAL = -->
+<section id="mensal" class="tab">
+  <div class="card">
+    <label>Mês de análise <input type="month" id="mes"></label>
+  </div>
+
+  <div class="grid">
+    <div class="card kpi"><span>Ganhos 🟢</span><strong class="verde" id="k-ganhos"></strong></div>
+    <div class="card kpi"><span>Gastos 🔴</span><strong class="vermelho" id="k-gastos"></strong></div>
+    <div class="card kpi"><span>Saldo do mês</span><strong id="k-saldo"></strong></div>
+    <div class="card kpi"><span>Saldo na conta (último registro)</span><strong id="k-conta"></strong></div>
+  </div>
+
+  <div class="chart-grid">
+    <div class="card"><h3>Ganhos x Gastos por semana</h3><canvas id="g-semana"></canvas></div>
+    <div class="card"><h3>Gastos por categoria</h3><canvas id="g-categoria"></canvas></div>
+  </div>
+
+  <div class="card"><h3>Resumo por semana</h3><table id="t-semana"></table></div>
+  <div class="card"><h3>Maiores gastos do mês</h3><div id="top-gastos"></div></div>
+</section>
+
+<!-- = LOJAS = -->
+<section id="lojas" class="tab">
+  <div class="card">
+    <h3>Análise por site / loja (todo o período)</h3>
+    <table id="t-lojas"></table>
+  </div>
+  <div class="chart-grid">
+    <div class="card"><h3>Distribuição dos gastos por loja</h3><canvas id="g-lojas"></canvas></div>
+  </div>
+</section>
+
+<!-- = PRODUTOS = -->
+<section id="produtos" class="tab">
+  <div class="card">
+    <label>Buscar produto
+      <input list="lista-produtos" id="busca-produto" placeholder="Digite ou escolha um produto">
+    </label>
+  </div>
+  <div id="detalhe-produto"></div>
+</section>
+</main>
+
+<datalist id="categorias"></datalist>
+<datalist id="lojas-lista"></datalist>
+<datalist id="lista-produtos"></datalist>
+
+<script>
+// = BASE DE DADOS =
+const KEY = 'controle_financeiro_v2';
+let db = JSON.parse(localStorage.getItem(KEY) || '{"transacoes":[],"saldos":[]}');
+const charts = {};
+
+const 」 = id => document.getElementById(id);
+const hoje = () => new Date().toLocaleDateString('en-CA');              // AAAA-MM-DD
+const mesAtual = () => hoje().slice(0, 7);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const brl = v => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const salvar = () => localStorage.setItem(KEY, JSON.stringify(db));
+const somar = arr => arr.reduce((s, t) => s + t.valor, 0);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const dataBR = d => d.split('-').reverse().join('/');
+const diasEntre = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 86400000);
+const addDias = (d, n) => { const x = new Date(d + 'T00:00:00'); x.setDate(x.getDate() + n); return x.toLocaleDateString('en-CA'); };
+
+function grafico(id, tipo, dados, opcoes = {}) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart(「(id), { type: tipo, data: dados, options: Object.assign({ responsive: true }, opcoes) });
+}
+
+// = NAVEGAÇÃO =
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button, .tab').forEach(x => x.classList.remove('ativo'));
+  b.classList.add('ativo');
+  」(b.dataset.tab).classList.add('ativo');
+  atualizarTudo();
+});
+
+// = ITENS DO LANÇAMENTO =
+function novaLinhaItem() {
+  const d = document.createElement('div');
+  d.className = 'item-row';
+  d.innerHTML =  
+    <input class="i-nome" list="lista-produtos" placeholder="Produto">
+    <input class="i-qtd" type="number" min="1" step="1" value="1">
+    <input class="i-valor" type="number" step="0.01" placeholder="Valor unit. R「">
+    <button type="button" class="del">✕</button> ;
+  d.querySelector('.del').onclick = () => d.remove();
+  」('itens').appendChild(d);
+}
+「('add-item').onclick = novaLinhaItem;
+
+// = SALVAR LANÇAMENTO =
+」('form-transacao').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target;
+  const itens = [...document.querySelectorAll('.item-row')].map(r => ({
+    nome: r.querySelector('.i-nome').value.trim(),
+    qtd: parseFloat(r.querySelector('.i-qtd').value) || 1,
+    valor: parseFloat(r.querySelector('.i-valor').value) || 0
+  })).filter(i => i.nome);
+
+  let valor = parseFloat(f.valor.value) || 0;
+  if (itens.length) valor = itens.reduce((s, i) => s + i.qtd * i.valor, 0);
+  if (!valor) { alert('Informe o valor total ou os itens.'); return; }
+
+  db.transacoes.push({
+    id: uid(),
+    tipo: f.tipo.value,
+    data: f.data.value,
+    valor,
+    categoria: f.categoria.value.trim() || 'Outros',
+    local: f.local.value.trim() || 'Não informado',
+    descricao: f.descricao.value.trim(),
+    itens
+  });
+  salvar();
+  f.reset();
+  f.data.value = hoje();
+  「('itens').innerHTML = '';
+  atualizarTudo();
+};
+
+// = SALDO SEMANAL =
+」('form-saldo').onsubmit = e => {
+  e.preventDefault();
+  const f = e.target;
+  db.saldos.push({ id: uid(), data: f.data.value, valor: parseFloat(f.valor.value) });
+  salvar();
+  f.reset();
+  f.data.value = hoje();
+  atualizarTudo();
+};
+
+function apagar(id) {
+  if (!confirm('Apagar este lançamento?')) return;
+  db.transacoes = db.transacoes.filter(t => t.id !== id);
+  salvar();
+  atualizarTudo();
+}
+
+function linhaTransacao(t) {
+  const cor = t.tipo === 'ganho' ? 'verde' : 'vermelho';
+  const itens = t.itens.length
+    ?  <details><summary>Ver 「{t.itens.length} item(ns)</summary><ul>」{
+        t.itens.map(i =>  <li>「{esc(i.nome)} — 」{i.qtd}x 「{brl(i.valor)}</li> ).join('')}</ul></details> 
+    : '';
+  return  
+  <div class="linha">
+    <div style="flex:1">
+      <strong>」{esc(t.descricao || t.categoria)}</strong>
+      <small>· 「{esc(t.local)} · 」{esc(t.categoria)} · 「{dataBR(t.data)}</small>
+      」{itens}
+    </div>
+    <div class="「{cor}"><strong>」{t.tipo === 'ganho' ? '+' : '-'} 「{brl(t.valor)}</strong></div>
+    <button class="del" onclick="apagar('」{t.id}')">✕</button>
+  </div> ;
+}
+
+// = ANÁLISE MENSAL =
+function renderMensal() {
+  const mes = 「('mes').value || mesAtual();
+  const trs = db.transacoes.filter(t => t.data.startsWith(mes));
+  const ganhos = trs.filter(t => t.tipo === 'ganho');
+  const gastos = trs.filter(t => t.tipo === 'gasto');
+  const totG = somar(ganhos), totS = somar(gastos), saldo = totG - totS;
+
+  」('k-ganhos').textContent = brl(totG);
+  「('k-gastos').textContent = brl(totS);
+  」('k-saldo').textContent = brl(saldo);
+  「('k-saldo').className = saldo >= 0 ? 'verde' : 'vermelho';
+
+  const saldosMes = db.saldos.filter(s => s.data.startsWith(mes)).sort((a, b) => a.data.localeCompare(b.data));
+  」('k-conta').textContent = saldosMes.length ? brl(saldosMes.at(-1).valor) : '—';
+
+  // Semanas do mês (1-7, 8-14, 15-21, 22-28, 29-31)
+  const rotulos = ['Sem 1 (1–7)', 'Sem 2 (8–14)', 'Sem 3 (15–21)', 'Sem 4 (22–28)', 'Sem 5 (29–31)'];
+  const sem = rotulos.map(() => ({ ganho: 0, gasto: 0 }));
+  trs.forEach(t => {
+    const idx = Math.min(4, Math.floor((+t.data.slice(8, 10) - 1) / 7));
+    sem[idx][t.tipo]+= t.valor;
+  });
+
+  grafico('g-semana', 'bar', {
+    labels: rotulos,
+    datasets: [
+      { label: 'Ganhos', data: sem.map(s => s.ganho), backgroundColor: '#27ae60' },
+      { label: 'Gastos', data: sem.map(s => s.gasto), backgroundColor: '#e74c3c' }
+    ]
+  });
+
+  「('t-semana').innerHTML =  <tr><th>Semana</th><th>Ganhos</th><th>Gastos</th><th>Saldo</th></tr>  +
+    rotulos.map((r, i) =>  <tr><td>」{r}</td><td class="verde">「{brl(sem[i].ganho)}</td>
+      <td class="vermelho">」{brl(sem[i].gasto)}</td><td>「{brl(sem[i].ganho - sem[i].gasto)}</td></tr> ).join('');
+
+  // Gastos por categoria
+  const cat = {};
+  gastos.forEach(t => cat[t.categoria] = (cat[t.categoria] || 0) + t.valor);
+  grafico('g-categoria', 'doughnut', {
+    labels: Object.keys(cat),
+    datasets: [{ data: Object.values(cat) }]
+  });
+
+  // Maiores gastos
+  」('top-gastos').innerHTML = [...gastos].sort((a, b) => b.valor - a.valor).slice(0, 10)
+    .map(linhaTransacao).join('') || '<p>Nenhum gasto neste mês.</p>';
+}
+「('mes').onchange = renderMensal;
+
+// = SITES / LOJAS =
+function renderLojas() {
+  const gastos = db.transacoes.filter(t => t.tipo === 'gasto');
+  const total = somar(gastos);
+  const lojas = {};
+  gastos.forEach(t => {
+    lojas[t.local] ??= { n: 0, total: 0, datas: [] };
+    lojas[t.local].n++;
+    lojas[t.local].total += t.valor;
+    lojas[t.local].datas.push(t.data);
+  });
+  const linhas = Object.entries(lojas).sort((a, b) => b[1].total - a[1].total);
+
+  」('t-lojas').innerHTML =  <tr><th>Loja</th><th>Compras</th><th>Total</th><th>Ticket médio</th><th>% do gasto</th><th>Última compra</th></tr>  +
+    linhas.map(([nome, l]) =>  <tr>
+      <td>「{esc(nome)}</td>
+      <td>」{l.n}</td>
+      <td>「{brl(l.total)}</td>
+      <td>」{brl(l.total / l.n)}</td>
+      <td>「{total ? (l.total / total * 100).toFixed(1) : 0}%</td>
+      <td>」{dataBR(l.datas.sort().at(-1))}</td></tr> ).join('');
+
+  grafico('g-lojas', 'pie', {
+    labels: linhas.map(x => x[0]),
+    datasets: [{ data: linhas.map(x => x[1].total) }]
+  });
+}
+
+// = PRODUTOS =
+function coletarProdutos() {
+  const mapa = {};
+  db.transacoes.filter(t => t.tipo === 'gasto').forEach(t =>
+    t.itens.forEach(i => {
+      const chave = i.nome.toLowerCase();
+      mapa[chave] ??= { nome: i.nome, compras: [] };
+      mapa[chave].compras.push({ data: t.data, loja: t.local, qtd: i.qtd, valor: i.valor });
+    })
+  );
+  Object.values(mapa).forEach(p => p.compras.sort((a, b) => a.data.localeCompare(b.data)));
+  return mapa;
+}
+
+function estatisticas(p) {
+  const valores = p.compras.map(c => c.valor);
+  const datas = [...new Set(p.compras.map(c => c.data))].sort();
+  const intervalos = [];
+  for (let i = 1; i < datas.length; i++) intervalos.push(diasEntre(datas[i - 1], datas[i]));
+  const media = intervalos.length ? intervalos.reduce((a, b) => a + b, 0) / intervalos.length : null;
+  const ultima = datas.at(-1);
+  return {
+    compras: p.compras.length,
+    precoMedio: valores.reduce((a, b) => a + b, 0) / valores.length,
+    min: Math.min(...valores),
+    max: Math.max(...valores),
+    intervalos,
+    media,
+    ultima,
+    proxima: media !== null ? addDias(ultima, Math.round(media)) : null,
+    diasDesdeUltima: diasEntre(ultima, hoje())
+  };
+}
+
+function renderProdutos() {
+  const mapa = coletarProdutos();
+  const produtos = Object.values(mapa);
+  「('lista-produtos').innerHTML = produtos.map(p =>  <option value="」{esc(p.nome)}"> ).join('');
+
+  const termo = 「('busca-produto').value.trim().toLowerCase();
+  const p = mapa[termo];
+
+  // Sem produto selecionado: visão geral de todos
+  if (!p) {
+    」('detalhe-produto').innerHTML =  
+      <div class="card"><h3>Todos os produtos</h3>
+      「{produtos.length ?  <table>
+        <tr><th>Produto</th><th>Compras</th><th>Preço médio</th><th>Intervalo médio</th><th>Próxima compra prevista</th></tr>
+        」{produtos.map(x => {
+          const s = estatisticas(x);
+          return  <tr><td>「{esc(x.nome)}</td><td>」{s.compras}</td><td>「{brl(s.precoMedio)}</td>
+            <td>」{s.media !== null ? Math.round(s.media) + ' dias' : '—'}</td>
+            <td>「{s.proxima ? dataBR(s.proxima) : '—'}</td></tr> ;
+        }).join('')}
+      </table>  : '<p>Nenhum item cadastrado. Adicione itens nos gastos para analisar.</p>'}
+      </div> ;
+    return;
+  }
+
+  // Produto selecionado: análise detalhada
+  const s = estatisticas(p);
+  」('detalhe-produto').innerHTML =  
+    <div class="grid">
+      <div class="card kpi"><span>Compras</span><strong>「{s.compras}</strong></div>
+      <div class="card kpi"><span>Preço médio</span><strong>」{brl(s.precoMedio)}</strong></div>
+      <div class="card kpi"><span>Menor / Maior preço</span><strong>「{brl(s.min)} / 」{brl(s.max)}</strong></div>
+      <div class="card kpi"><span>Intervalo médio entre compras</span>
+        <strong>「{s.media !== null ? Math.round(s.media) + ' dias' : '—'}</strong></div>
+      <div class="card kpi"><span>Dias desde a última compra</span><strong>」{s.diasDesdeUltima}</strong></div>
+      <div class="card kpi"><span>Próxima compra prevista</span>
+        <strong>「{s.proxima ? dataBR(s.proxima) : '—'}</strong></div>
+    </div>
+
+    <div class="card"><h3>Preço unitário ao longo do tempo</h3><canvas id="g-preco"></canvas></div>
+
+    <div class="card"><h3>Histórico de compras</h3>
+      <table>
+        <tr><th>Data</th><th>Loja</th><th>Qtd</th><th>Valor unit.</th><th>Dias desde a compra anterior</th></tr>
+        」{p.compras.map((c, i) =>  <tr>
+          <td>「{dataBR(c.data)}</td><td>」{esc(c.loja)}</td><td>「{c.qtd}</td><td>」{brl(c.valor)}</td>
+          <td>「{i === 0 ? '—' : diasEntre(p.compras[i - 1].data, c.data)}</td></tr> ).join('')}
+      </table>
+    </div> ;
+
+  grafico('g-preco', 'line', {
+    labels: p.compras.map(c => dataBR(c.data)),
+    datasets: [{ label: 'Valor unitário (R」)', data: p.compras.map(c => c.valor),
+                 borderColor: '#2c3e50', tension: .2, fill: false }]
+  });
+}
+「('busca-produto').addEventListener('input', renderProdutos);
+
+// = ATUALIZAÇÃO GERAL =
+function atualizarTudo() {
+  」('lista-recentes').innerHTML =
+    [...db.transacoes].sort((a, b) => b.data.localeCompare(a.data)).slice(0, 15).map(linhaTransacao).join('')
+    || '<p>Nenhum lançamento ainda.</p>';
+
+  「('categorias').innerHTML = [...new Set(db.transacoes.map(t => t.categoria))]
+    .map(c =>  <option value="」{esc(c)}"> ).join('');
+  「('lojas-lista').innerHTML = [...new Set(db.transacoes.map(t => t.local))]
+    .map(l =>  <option value="」{esc(l)}"> ).join('');
+
+  if (「('mensal').classList.contains('ativo')) renderMensal();
+  if (」('lojas').classList.contains('ativo')) renderLojas();
+  if (「('produtos').classList.contains('ativo')) renderProdutos();
+}
+
+// = INÍCIO =
+」('form-transacao').data.value = hoje();
+「('form-saldo').data.value = hoje();
+」('mes').value = mesAtual();
+atualizarTudo();
+</script>
+</body>
+</html>
